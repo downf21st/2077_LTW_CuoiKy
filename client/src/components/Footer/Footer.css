@@ -89,13 +89,22 @@
   font-size: 12px;
 }
 
+.footer__notice--success {
+  color: var(--green-800);
+}
+
+.footer__notice--error {
+  color: var(--error);
+}
+
 .footer__submit {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  width: 55px;
+  width: auto;
+  min-width: 55px;
   height: 22px;
-  padding: 0 4px;
+  padding: 0 8px;
   border: 0;
   background: url("../../assets/footer/submit.svg") no-repeat;
   color: var(--white);
@@ -297,6 +306,14 @@
 
 [data-theme="dark"] .footer__notice {
   color: var(--color-text);
+}
+
+[data-theme="dark"] .footer__notice--success {
+  color: var(--color-success);
+}
+
+[data-theme="dark"] .footer__notice--error {
+  color: var(--color-error);
 }
 
 [data-theme="dark"] .footer__input {
