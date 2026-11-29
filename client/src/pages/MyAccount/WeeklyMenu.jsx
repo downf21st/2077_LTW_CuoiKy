@@ -655,6 +655,8 @@ export default function WeeklyMenu() {
         }`}
       >
         <ShoppingList
+          key={expectedWeekKey}
+          weekKey={expectedWeekKey}
           items={shoppingItems}
           totalDishes={totalDishes}
           highlightedKeys={highlightedKeys}

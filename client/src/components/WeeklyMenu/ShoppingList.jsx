@@ -9,22 +9,31 @@ function formatAmount(quantity, unit) {
   return unit ? `${quantity} ${unit}` : `${quantity}`;
 }
 
-const STORAGE_KEY = 'cooked_shopping_checked_v1';
+const STORAGE_KEY_PREFIX = 'cooked_shopping_checked_v1';
+
+function readCheckedKeys(storageKey) {
+  try {
+    const saved = localStorage.getItem(storageKey);
+    const parsed = saved ? JSON.parse(saved) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function ShoppingList({
+  weekKey = 'default',
   items,
   totalDishes,
   highlightedKeys = [],
   onNotify,
 }) {
-  const [checkedKeys, setCheckedKeys] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const storageKey = useMemo(
+    () => `${STORAGE_KEY_PREFIX}:${weekKey || 'default'}`,
+    [weekKey]
+  );
+
+  const [checkedKeys, setCheckedKeys] = useState(() => readCheckedKeys(storageKey));
 
   const [searchTerm, setSearchTerm] = useState('');
   const [hideChecked, setHideChecked] = useState(false);
@@ -37,12 +46,16 @@ export default function ShoppingList({
   const [expandedRecipeKeys, setExpandedRecipeKeys] = useState([]);
 
   useEffect(() => {
+    setCheckedKeys(readCheckedKeys(storageKey));
+  }, [storageKey]);
+
+  useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(checkedKeys));
+      localStorage.setItem(storageKey, JSON.stringify(checkedKeys));
     } catch {
       // Ignored
     }
-  }, [checkedKeys]);
+  }, [storageKey, checkedKeys]);
 
   const validCheckedCount = useMemo(() => {
     const keySet = new Set(items.map((item) => item.key));
@@ -70,7 +83,7 @@ export default function ShoppingList({
   const handleClearChecked = () => {
     setCheckedKeys([]);
     try {
-      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(storageKey);
     } catch {
       // Ignored
     }
