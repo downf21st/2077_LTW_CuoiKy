@@ -40,14 +40,25 @@ function Footer() {
 
     try {
       const result = await subscribeNewsletter(email.trim());
+      // Handle different response types from server
+      const isAlreadySubscribed = result?.alreadySubscribed === true;
+      const isEmailSent = result?.emailSent === true;
+      
       setFeedback({
         type: "success",
         message:
           typeof result?.message === "string"
             ? result.message
-            : "Đăng ký nhận món ngon mỗi ngày thành công! Kiểm tra hộp thư nhé.",
+            : isAlreadySubscribed
+            ? "Email này đã đăng ký rồi — Cooked vừa gửi lại gợi ý món hôm nay vào hộp thư của bạn!"
+            : isEmailSent
+            ? "Đăng ký nhận món ngon mỗi ngày thành công! Kiểm tra hộp thư nhé."
+            : "Đã lưu đăng ký thành công!",
       });
-      setEmail("");
+      // Clear email only on first-time success, not on already-subscribed
+      if (!isAlreadySubscribed) {
+        setEmail("");
+      }
     } catch (error) {
       setFeedback({
         type: "error",
@@ -85,6 +96,7 @@ function Footer() {
                 aria-label="Email nhận công thức"
                 required
                 disabled={submitting}
+                aria-describedby={feedback ? "footer-feedback" : undefined}
               />
               <button
                 type="submit"
@@ -98,6 +110,7 @@ function Footer() {
             </form>
             {feedback && (
               <p
+                id="footer-feedback"
                 className={`footer__notice footer__notice--${feedback.type}`}
                 role="status"
                 aria-live="polite"
