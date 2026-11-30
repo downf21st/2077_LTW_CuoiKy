@@ -217,7 +217,7 @@ function Sidebar({ isOpen, onToggle, onClose, toggleRef }) {
   }, [pathname, preview, isOpen, recipePath]);
 
   const handleNavigate = () => {
-    if (window.innerWidth <= 600 && onClose) {
+    if (window.innerWidth <= 768 && onClose) {
       onClose();
     }
   };
@@ -251,7 +251,7 @@ function Sidebar({ isOpen, onToggle, onClose, toggleRef }) {
           id="sidebar-panel"
           className={`sidebar__panel${preview ? " sidebar__panel--previewing" : ""}`}
           ref={panelRef}
-          inert={!isOpen ? "" : undefined}
+          inert={!isOpen}
         >
           <span className="sidebar__arrow" ref={arrowRef} aria-hidden="true">
             ›
@@ -301,10 +301,10 @@ function Sidebar({ isOpen, onToggle, onClose, toggleRef }) {
                   <span className="nav-item__label">Bảng điều khiển Admin</span>
                 </div>
                 <div className="sidebar__group-list">
-                  <NavLink to="/admin/stats" className="sidebar__sub-item" onClick={handleNavigate}>
+                  <NavLink to="/admin/dashboard" className="sidebar__sub-item" onClick={handleNavigate}>
                     Tổng quan & Thống kê
                   </NavLink>
-                  <NavLink to="/admin/approve" className="sidebar__sub-item" onClick={handleNavigate}>
+                  <NavLink to="/admin/pending-recipes" className="sidebar__sub-item" onClick={handleNavigate}>
                     Duyệt công thức
                   </NavLink>
                   <NavLink to="/admin/categories" className="sidebar__sub-item" onClick={handleNavigate}>
