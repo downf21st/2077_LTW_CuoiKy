@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Footer from "../components/Footer/Footer";
 import { getRecipes, getRecipeById } from "../api";
+import { resolveRecipeImage } from "../utils/weeklyMenuHelper";
 import timerIcon from "../assets/cooking-mode/timer.svg";
 import closeIcon from "../assets/cooking-mode/close.svg";
 import "./CookingMode.css";
@@ -29,7 +30,24 @@ export default function CookingMode() {
         if (id) {
           const data = await getRecipeById(id);
           if (!active) return;
-          setRecipe({ ...data, steps: Array.isArray(data.steps) ? data.steps.map((step) => typeof step === "string" ? { title: "Hướng dẫn", instruction: step } : step) : [], ingredients: Array.isArray(data.ingredients) ? data.ingredients.map((item) => typeof item === "string" ? { name: item } : item).filter(Boolean) : [], equipment: Array.isArray(data.equipment) ? data.equipment : [] });
+          setRecipe({
+            ...data,
+            steps: Array.isArray(data.steps)
+              ? data.steps.map((step) =>
+                  typeof step === "string"
+                    ? { title: "Hướng dẫn", instruction: step }
+                    : step,
+                )
+              : [],
+            ingredients: Array.isArray(data.ingredients)
+              ? data.ingredients
+                  .map((item) =>
+                    typeof item === "string" ? { name: item } : item,
+                  )
+                  .filter(Boolean)
+              : [],
+            equipment: Array.isArray(data.equipment) ? data.equipment : [],
+          });
         } else {
           const all = [];
           let page = 1;
@@ -44,11 +62,18 @@ export default function CookingMode() {
         }
         if (active) setLoadState("ready");
       } catch (error) {
-        if (active) setLoadState(id && error.message === "Không tìm thấy công thức." ? "not-found" : "error");
+        if (active)
+          setLoadState(
+            id && error.message === "Không tìm thấy công thức."
+              ? "not-found"
+              : "error",
+          );
       }
     }
     load();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [id, retry]);
   const stepIndex = progress.recipeId === id ? progress.index : 0;
   const isComplete =
@@ -83,8 +108,23 @@ export default function CookingMode() {
       </header>
       <main className="cooking-mode__workspace" key={id || "empty"}>
         {loadState === "loading" && <p role="status">Đang tải công thức...</p>}
-        {loadState === "error" && <div role="alert"><p>Không thể tải công thức. Vui lòng thử lại.</p><button type="button" onClick={() => setRetry((value) => value + 1)}>Thử lại</button></div>}
-        {loadState === "not-found" && <div className="cooking-step__not-found"><h1>Không tìm thấy món ăn</h1><Link to="/cooking-mode-emty">Chọn món để nấu</Link></div>}
+        {loadState === "error" && (
+          <div role="alert">
+            <p>Không thể tải công thức. Vui lòng thử lại.</p>
+            <button
+              type="button"
+              onClick={() => setRetry((value) => value + 1)}
+            >
+              Thử lại
+            </button>
+          </div>
+        )}
+        {loadState === "not-found" && (
+          <div className="cooking-step__not-found">
+            <h1>Không tìm thấy món ăn</h1>
+            <Link to="/cooking-mode-emty">Chọn món để nấu</Link>
+          </div>
+        )}
         {!id && loadState === "ready" && (
           <>
             <h1 className="cooking-mode__title">Khu vực nấu ăn</h1>
@@ -145,7 +185,7 @@ export default function CookingMode() {
                         <span className="cooking-picker__media">
                           <img
                             className="cooking-picker__image"
-                            src={item.image}
+                            src={resolveRecipeImage(item.image)}
                             alt=""
                           />
                         </span>
@@ -177,7 +217,13 @@ export default function CookingMode() {
                     ))}
                   </div>
                   {visibleCount < filteredRecipes.length && (
-                    <button className="cooking-picker__more" type="button" onClick={() => setVisibleCount((count) => count + RECIPES_PER_PAGE)}>
+                    <button
+                      className="cooking-picker__more"
+                      type="button"
+                      onClick={() =>
+                        setVisibleCount((count) => count + RECIPES_PER_PAGE)
+                      }
+                    >
                       Hiển thị thêm
                     </button>
                   )}
@@ -208,7 +254,9 @@ export default function CookingMode() {
             </section>
           </>
         )}
-        {id && loadState === "ready" && recipe?.id === id &&
+        {id &&
+          loadState === "ready" &&
+          recipe?.id === id &&
           (recipe ? (
             isComplete ? (
               <section
