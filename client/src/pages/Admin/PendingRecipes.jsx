@@ -59,6 +59,7 @@ export default function PendingRecipes() {
   const [rejectRecipe, setRejectRecipe] = useState(null);
   const [reason, setReason] = useState("");
   const [otherReason, setOtherReason] = useState("");
+  const [reasonError, setReasonError] = useState("");
   const previewId = preview?.id;
 
   useEffect(() => {
@@ -127,7 +128,7 @@ export default function PendingRecipes() {
     };
   }, [attempt]);
 
-  async function updateStatus(recipe, nextStatus) {
+  async function updateStatus(recipe, nextStatus, rejectionDetails) {
     if (recipe.id == null) return;
     const id = String(recipe.id);
     if (inFlight.current.has(id)) return;
@@ -135,7 +136,7 @@ export default function PendingRecipes() {
     setWorking((current) => ({ ...current, [id]: true }));
     setActionErrors((current) => ({ ...current, [id]: "" }));
     try {
-      await setRecipeStatus(recipe.id, nextStatus);
+      await setRecipeStatus(recipe.id, nextStatus, rejectionDetails);
       setRecipes((current) => current.filter((item) => String(item.id) !== id));
       return true;
     } catch (error) {
@@ -164,6 +165,7 @@ export default function PendingRecipes() {
     rejectTrigger.current = trigger;
     setReason("");
     setOtherReason("");
+    setReasonError("");
     setActionErrors((current) => ({ ...current, [String(recipe.id)]: "" }));
     setRejectRecipe(recipe);
   }
@@ -174,7 +176,14 @@ export default function PendingRecipes() {
   }
 
   async function confirmRejection() {
-    if (rejectRecipe && (await updateStatus(rejectRecipe, "rejected"))) {
+    if (!reason) {
+      setReasonError("Vui lòng chọn lý do từ chối.");
+      return;
+    }
+    if (rejectRecipe && (await updateStatus(rejectRecipe, "rejected", {
+      rejectionReason: reason,
+      rejectionNote: otherReason.trim(),
+    }))) {
       rejectDialog.current?.close();
       if (previewDialog.current?.open) previewDialog.current.close();
     }
@@ -550,10 +559,7 @@ export default function PendingRecipes() {
       >
         <h2 id="pending-reject-title">Từ chối công thức?</h2>
         <p>Công thức: {rejectRecipe?.title || "Chưa có tên"}</p>
-        <p className="pending-recipes__reason-note">
-          Lý do hiện chưa được gửi hoặc lưu vì API chưa hỗ trợ.
-        </p>
-        <fieldset className="pending-recipes__reasons">
+        <fieldset className="pending-recipes__reasons" aria-describedby={reasonError ? "pending-reason-error" : undefined}>
           <legend>Lý do từ chối</legend>
           {[
             "Thiếu thông tin",
@@ -567,18 +573,27 @@ export default function PendingRecipes() {
                 name="rejection-reason"
                 value={option}
                 checked={reason === option}
-                onChange={() => setReason(option)}
+                onChange={() => {
+                  setReason(option);
+                  setReasonError("");
+                }}
               />{" "}
               {option}
             </label>
           ))}
         </fieldset>
+        {reasonError && (
+          <p id="pending-reason-error" className="pending-recipes__action-message--error" role="alert">
+            {reasonError}
+          </p>
+        )}
         <label htmlFor="pending-other-reason">
           Lý do khác (không bắt buộc)
         </label>
         <textarea
           id="pending-other-reason"
           value={otherReason}
+          maxLength={500}
           onChange={(event) => setOtherReason(event.target.value)}
           placeholder="Nhập lý do..."
         />

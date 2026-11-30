@@ -54,10 +54,24 @@ export default function Home() {
   useEffect(() => {
     let isMounted = true;
 
-    getRecipes({ page: 1, limit: 100 })
+    async function loadRecipes() {
+      const recipes = [];
+      let page = 1;
+      let batch;
+      do {
+        batch = await getRecipes({ page, limit: 100 });
+        if (!isMounted) return null;
+        if (!Array.isArray(batch)) throw new Error('Dữ liệu công thức không hợp lệ.');
+        recipes.push(...batch);
+        page += 1;
+      } while (batch.length === 100);
+      return recipes;
+    }
+
+    loadRecipes()
       .then((list) => {
         if (!isMounted) return;
-        setAllRecipes(Array.isArray(list) ? list : []);
+        setAllRecipes(list);
         setStatus('done');
       })
       .catch((err) => {
