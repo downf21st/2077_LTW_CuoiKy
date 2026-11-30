@@ -1,11 +1,14 @@
 # Cooked API (Express)
 
-Chạy server (sao chép `.env.example` thành `.env` và nhập cấu hình SMTP nếu muốn bật email):
+Chạy trong thư mục `server` (sao chép `.env.example` thành `.env` và nhập cấu hình SMTP nếu muốn bật email):
 
 ```bash
 npm install
+npm run seed
 npm start
 ```
+
+`npm run seed` tạo các file còn thiếu và bổ sung dữ liệu demo; nó không xóa `users.json` hoặc `recipes.json`, nhưng có thể thêm công thức pending và review mẫu vào `recipes.json`. Sao lưu `data/` trước khi seed trên dữ liệu đang dùng.
 
 Mặc định API ở `http://localhost:5000`. Dữ liệu nằm trong `data/*.json`; ảnh tải lên được lưu dưới `public/uploads` và truy cập qua `/uploads/<tên-file>`.
 
@@ -13,14 +16,14 @@ Mặc định API ở `http://localhost:5000`. Dữ liệu nằm trong `data/*.j
 
 Các endpoint cần user nhận `x-user-id`. Server tra `id` và `role` trong `data/users.json`; giá trị role lấy từ file, không tin `x-user-role` do client gửi. Đây là cơ chế giả lập cho bài tập, không thay thế xác thực production.
 
-| Tài khoản | `x-user-id` |
-| --- | --- |
-| member | `user-001` |
-| admin | `user-002` |
+| Vai trò | Email | Mật khẩu | `x-user-id` |
+| --- | --- | --- | --- |
+| member | `member@cooked.test` | `member123` | `user-001` |
+| admin | `admin@cooked.test` | `admin123` | `user-002` |
 
 ## API endpoints
 
-Server hiện khai báo 23 cặp method/path (bao gồm `GET /api/categories`); tài liệu phân công ghi 22, thấp hơn một route. Bảng dưới liệt kê toàn bộ route đang được gắn.
+Hợp đồng Tuần 1–3 yêu cầu 22 cặp method/path. Backend có thêm `PUT /api/users/:id` để cập nhật hồ sơ, nên có 23 route nghiệp vụ theo hợp đồng; hai route newsletter (`POST /api/newsletter/subscribe`, `GET /api/newsletter/unsubscribe/:token`) nâng tổng hiện tại lên 25. Bảng dưới liệt kê toàn bộ route.
 
 ## Công thức
 
@@ -86,6 +89,6 @@ Endpoint trả lỗi JSON dạng `{ "success": false, "message": "..." }`. Dữ 
 
 ## Kiểm thử Postman
 
-Import `Cooked API.postman_collection.json`. Tạo biến collection `baseUrl` (mặc định `http://localhost:5000`). Collection có request cho 23 cặp method/path và các nhánh quyền/lỗi; ở request tạo công thức, chọn file JPG/PNG cho field `image`. Chạy tuần tự để biến `recipeId`, `reviewId` và tên loại món thử được tạo theo luồng. Collection dọn món thử và yêu thích còn sót ở đầu lần chạy, rồi xóa món thử ở cuối. Các request PUT/DELETE thực đơn chỉ kiểm tra lỗi cấu trúc và phân quyền để tránh ghi đè thực đơn thật; kiểm tra thành công trên dữ liệu cách ly.
+Import `Cooked API.postman_collection.json`. Tạo biến collection `baseUrl` (mặc định `http://localhost:5000`). Collection có 71 request cho 23 route nghiệp vụ (chưa gồm newsletter) và các nhánh quyền/lỗi; ở request tạo công thức, chọn file JPG/PNG cho field `image`. Chạy tuần tự để biến `recipeId`, `reviewId` và tên loại món thử được tạo theo luồng. Collection dọn món thử và yêu thích còn sót ở đầu lần chạy, rồi xóa món thử ở cuối. Các request PUT/DELETE thực đơn chỉ kiểm tra lỗi cấu trúc và phân quyền để tránh ghi đè thực đơn thật; kiểm tra thành công trên dữ liệu cách ly. Hai route newsletter cần kiểm tra riêng với một địa chỉ test và SMTP giả hoặc SMTP demo.
 
 Nếu lần chạy bị dừng giữa chừng, dùng request DELETE công thức với `recipeId` đang lưu trong collection để dọn món thử; request DELETE yêu thích bỏ qua món chưa được lưu.
