@@ -139,10 +139,10 @@ export async function createReview(recipeId, { rating, comment }) {
   return unwrap(json)
 }
 
-export async function setRecipeStatus(recipeId, status) {
+export async function setRecipeStatus(recipeId, status, rejectionDetails = {}) {
   const json = await request(
     `/recipes/${encodeURIComponent(recipeId)}/status`,
-    jsonRequest('PUT', { status }),
+    jsonRequest('PUT', status === 'rejected' ? { status, ...rejectionDetails } : { status }),
   )
   return unwrap(json)
 }
