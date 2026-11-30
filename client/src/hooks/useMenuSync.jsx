@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { getMenu, saveMenu } from '../api'
 import {
@@ -14,14 +14,16 @@ import {
   setMenuLoading,
 } from '../redux/menuSlice'
 import useAuth from './useAuth'
-import useDebounce from './useDebounce'
-
-let syncedUserId = null
-let syncedWeekKey = null
 
 export function resetSyncedMenuUser() {
-  syncedUserId = null
-  syncedWeekKey = null
+  // 
+}
+
+function extractDays(payload) {
+  const source = payload?.data ?? payload?.menu ?? payload
+  if (!source || typeof source !== 'object') return createEmptyDays()
+  if (source.days && typeof source.days === 'object') return source.days
+  return createEmptyDays()
 }
 
 export default function useMenuSync() {
@@ -33,36 +35,36 @@ export default function useMenuSync() {
   const weekKey = useSelector(selectMenuWeekKey)
   const status = useSelector(selectMenuStatus)
   const dirty = useSelector(selectMenuDirty)
-  const debouncedDays = useDebounce(days, 800)
 
   const [saveError, setSaveError] = useState(null)
+  const [reloadTick, setReloadTick] = useState(0)
 
-  // Load menu when userId or weekKey changes
+  const stateRef = useRef({ userId, weekKey, days, status, dirty })
+  useEffect(() => {
+    stateRef.current = { userId, weekKey, days, status, dirty }
+  }, [userId, weekKey, days, status, dirty])
+
   useEffect(() => {
     if (!userId) {
-      syncedUserId = null
-      syncedWeekKey = null
       dispatch(resetMenu())
       return
     }
 
-    if (syncedUserId === userId && syncedWeekKey === weekKey) return
+    if (!weekKey) return
 
     let cancelled = false
-    const isSameUser = syncedUserId === userId
-    if (!isSameUser) {
-      dispatch(resetMenu())
-      syncedWeekKey = null
-    }
     dispatch(setMenuLoading())
 
     getMenu(userId, weekKey)
       .then((menu) => {
         if (cancelled) return
-        syncedUserId = userId
-        syncedWeekKey = weekKey
-        const daysData = menu?.days ?? createEmptyDays()
-        dispatch(setMenu({ days: daysData, weekKey: menu?.weekKey ?? weekKey }))
+        const resolvedWeekKey = menu?.weekKey ?? menu?.data?.weekKey ?? weekKey
+        dispatch(
+          setMenu({
+            days: extractDays(menu),
+            weekKey: resolvedWeekKey,
+          }),
+        )
       })
       .catch(() => {
         if (cancelled) return
@@ -72,33 +74,47 @@ export default function useMenuSync() {
     return () => {
       cancelled = true
     }
-  }, [userId, weekKey, dispatch])
+  }, [userId, weekKey, reloadTick, dispatch])
 
-  // Save menu when dirty for current week
   useEffect(() => {
-    if (!userId || status !== 'ready' || !dirty || !weekKey) return
-    if (debouncedDays !== days) return
+    if (!userId || !weekKey || !dirty) return
+    if (status === 'loading' || status === 'error') return
+
+    const targetUserId = userId
+    const targetWeekKey = weekKey
+    const targetDays = days
 
     let cancelled = false
-
-    saveMenu(userId, weekKey, debouncedDays)
-      .then(() => {
-        if (cancelled) return
-        setSaveError(null)
-        dispatch(markSaved())
-      })
-      .catch(() => {
-        if (cancelled) return
-        setSaveError('Chưa lưu được thực đơn')
-      })
+    const timer = setTimeout(() => {
+      saveMenu(targetUserId, targetWeekKey, targetDays)
+        .then(() => {
+          if (cancelled) return
+          setSaveError(null)
+          dispatch(markSaved())
+        })
+        .catch(() => {
+          if (cancelled) return
+          setSaveError('Chưa lưu được thực đơn')
+        })
+    }, 250)
 
     return () => {
       cancelled = true
+      clearTimeout(timer)
     }
-  }, [userId, status, dirty, debouncedDays, days, weekKey, dispatch])
+  }, [userId, weekKey, days, dirty, status, dispatch])
+
+  useEffect(() => {
+    return () => {
+      const s = stateRef.current
+      if (!s.userId || !s.weekKey || !s.dirty) return
+      if (s.status === 'loading' || s.status === 'error') return
+      saveMenu(s.userId, s.weekKey, s.days).catch(() => {})
+    }
+  }, [userId, weekKey])
 
   const retrySave = useCallback(() => {
-    if (!userId || status !== 'ready' || !dirty || !weekKey) return
+    if (!userId || !dirty || !weekKey) return
     saveMenu(userId, weekKey, days)
       .then(() => {
         setSaveError(null)
@@ -107,7 +123,11 @@ export default function useMenuSync() {
       .catch(() => {
         setSaveError('Chưa lưu được thực đơn')
       })
-  }, [userId, status, dirty, days, weekKey, dispatch])
+  }, [userId, dirty, days, weekKey, dispatch])
 
-  return { saveError, retrySave }
+  const retryLoad = useCallback(() => {
+    setReloadTick((n) => n + 1)
+  }, [])
+
+  return { saveError, retrySave, retryLoad }
 }
