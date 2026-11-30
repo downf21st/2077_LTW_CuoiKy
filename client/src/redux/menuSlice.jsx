@@ -1,5 +1,5 @@
 import { createSlice, createSelector } from '@reduxjs/toolkit'
-import { mergeIngredients } from '../utils/weeklyMenuHelper'
+import { mergeIngredients, getWeekStartKey } from '../utils/weeklyMenuHelper'
 
 export const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 export const MEAL_KEYS = ['breakfast', 'lunch', 'dinner']
@@ -25,14 +25,38 @@ export function createEmptyDays() {
   )
 }
 
+const cloneDays = (days) =>
+  Object.fromEntries(
+    DAY_KEYS.map((day) => [
+      day,
+      Object.fromEntries(
+        MEAL_KEYS.map((meal) => [
+          meal,
+          Array.isArray(days?.[day]?.[meal])
+            ? days[day][meal].map((item) => ({ ...item }))
+            : [],
+        ]),
+      ),
+    ]),
+  )
+
 const newUid = () =>
   crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
+const defaultWeekKey = getWeekStartKey(0)
+
 const initialState = {
   days: createEmptyDays(),
-  weekKey: null,
+  byWeek: {},
+  weekKey: defaultWeekKey,
   status: 'idle',
   dirty: false,
+}
+
+function syncCurrentCache(state) {
+  if (state.weekKey) {
+    state.byWeek[state.weekKey] = cloneDays(state.days)
+  }
 }
 
 const menuSlice = createSlice({
@@ -47,16 +71,39 @@ const menuSlice = createSlice({
     },
     setWeekKey(state, action) {
       const weekKey = action.payload
-      if (state.weekKey === weekKey) return
+      if (!weekKey || state.weekKey === weekKey) return
+
+      syncCurrentCache(state)
       state.weekKey = weekKey
-      state.days = createEmptyDays()
-      state.status = 'loading'
+
+      if (state.byWeek[weekKey]) {
+        state.days = cloneDays(state.byWeek[weekKey])
+        state.status = 'ready'
+      } else {
+        state.days = createEmptyDays()
+        state.status = 'loading'
+      }
       state.dirty = false
     },
     setMenu(state, action) {
-      state.days = action.payload.days
-      if (action.payload.weekKey !== undefined) {
-        state.weekKey = action.payload.weekKey
+      const { days, weekKey } = action.payload || {}
+      const targetWeekKey = weekKey || state.weekKey || defaultWeekKey
+      const normalizedDays = cloneDays(days)
+
+      state.byWeek[targetWeekKey] = normalizedDays
+
+      if (weekKey && state.weekKey && weekKey !== state.weekKey) {
+        return
+      }
+
+      if (state.dirty) {
+        state.status = 'ready'
+        return
+      }
+
+      state.days = normalizedDays
+      if (weekKey) {
+        state.weekKey = weekKey
       }
       state.status = 'ready'
       state.dirty = false
@@ -64,8 +111,11 @@ const menuSlice = createSlice({
     addRecipeToSlot: {
       reducer(state, action) {
         const { day, meal, item } = action.payload
+        if (!state.days[day]?.[meal]) return
         state.days[day][meal].push(item)
+        state.status = 'ready'
         state.dirty = true
+        syncCurrentCache(state)
       },
       prepare({ day, meal, recipe }) {
         return {
@@ -89,29 +139,42 @@ const menuSlice = createSlice({
     },
     removeRecipeFromSlot(state, action) {
       const { day, meal, uid } = action.payload
+      if (!state.days[day]?.[meal]) return
       state.days[day][meal] = state.days[day][meal].filter(
         (item) => item.uid !== uid,
       )
       state.dirty = true
+      syncCurrentCache(state)
     },
     moveRecipe(state, action) {
       const { from, to } = action.payload
-      const source = state.days[from.day][from.meal]
+      const source = state.days[from.day]?.[from.meal]
+      const target = state.days[to.day]?.[to.meal]
+      if (!source || !target) return
       const index = source.findIndex((item) => item.uid === from.uid)
       if (index === -1) return
       const [moved] = source.splice(index, 1)
-      state.days[to.day][to.meal].push(moved)
+      target.push(moved)
       state.dirty = true
+      syncCurrentCache(state)
     },
     clearMenu(state) {
       state.days = createEmptyDays()
       state.dirty = true
+      syncCurrentCache(state)
     },
     resetMenu() {
-      return { days: createEmptyDays(), weekKey: null, status: 'idle', dirty: false }
+      return {
+        days: createEmptyDays(),
+        byWeek: {},
+        weekKey: getWeekStartKey(0),
+        status: 'idle',
+        dirty: false,
+      }
     },
     markSaved(state) {
       state.dirty = false
+      syncCurrentCache(state)
     },
   },
 })
@@ -133,12 +196,16 @@ export const selectMenuDays = (state) => state.menu.days
 export const selectMenuWeekKey = (state) => state.menu.weekKey
 export const selectMenuStatus = (state) => state.menu.status
 export const selectMenuDirty = (state) => state.menu.dirty
-export const selectSlotItems = (day, meal) => (state) => state.menu.days[day][meal]
+export const selectSlotItems = (day, meal) => (state) =>
+  state.menu.days?.[day]?.[meal] ?? []
 export const selectMenuItemCount = (state) =>
   DAY_KEYS.reduce(
     (total, day) =>
       total +
-      MEAL_KEYS.reduce((sum, meal) => sum + state.menu.days[day][meal].length, 0),
+      MEAL_KEYS.reduce(
+        (sum, meal) => sum + (state.menu.days?.[day]?.[meal]?.length ?? 0),
+        0,
+      ),
     0,
   )
 
