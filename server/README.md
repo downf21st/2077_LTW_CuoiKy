@@ -20,7 +20,7 @@ Các endpoint cần user nhận `x-user-id`. Server tra `id` và `role` trong `d
 
 ## API endpoints
 
-Server hiện khai báo 23 cặp method/path (bao gồm `GET /api/categories`); tài liệu phân công ghi 22, thấp hơn một route. Bảng dưới liệt kê toàn bộ route đang được gắn.
+Server hiện khai báo 25 cặp method/path. Các bảng dưới liệt kê toàn bộ route đang được gắn.
 
 ## Công thức
 
