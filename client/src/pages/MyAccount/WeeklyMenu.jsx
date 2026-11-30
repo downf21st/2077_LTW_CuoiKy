@@ -14,8 +14,6 @@ import {
   removeRecipeFromSlot,
   selectMenuDays,
   selectMenuItemCount,
-  selectMenuStatus,
-  selectMenuWeekKey,
   selectSlotItems,
   setWeekKey,
 } from '../../redux/menuSlice';
@@ -221,8 +219,6 @@ export default function WeeklyMenu() {
 
   const days = useSelector(selectMenuDays);
   const totalDishes = useSelector(selectMenuItemCount);
-  const activeWeekKey = useSelector(selectMenuWeekKey);
-  const menuStatus = useSelector(selectMenuStatus);
 
   const [recipeTimeMap, setRecipeTimeMap] = useState({});
   const [weekOffset, setWeekOffset] = useState(0);
@@ -250,7 +246,6 @@ export default function WeeklyMenu() {
   const lastTriggerRef = useRef(null);
 
   const expectedWeekKey = useMemo(() => getWeekStartKey(weekOffset), [weekOffset]);
-  const isWeekSynced = activeWeekKey === expectedWeekKey && menuStatus !== 'loading';
 
   useEffect(() => {
     let isCurrent = true;
@@ -358,7 +353,6 @@ export default function WeeklyMenu() {
 
   const handleAddRecipe = useCallback(
     (dayKey, mealKey, recipe) => {
-      if (!isWeekSynced) return;
       const recipeId = recipe?.id ?? recipe?._id;
       const cookingTime = recipe?.cookingTime ?? recipe?.duration ?? recipe?.time;
       if (
@@ -404,7 +398,7 @@ export default function WeeklyMenu() {
         `Đã thêm '${normalizedRecipe.title}' vào ${getDayLabel(dayKey)} · ${getMealLabel(mealKey)}`
       );
     },
-    [dispatch, isWeekSynced, showToast, triggerHighlightForRecipe]
+    [dispatch, showToast, triggerHighlightForRecipe]
   );
 
   const handleSelectFromPicker = (recipe) => {
@@ -422,11 +416,10 @@ export default function WeeklyMenu() {
 
   const handleRemoveRecipe = useCallback(
     (dayKey, mealKey, uid) => {
-      if (!isWeekSynced) return;
       dispatch(removeRecipeFromSlot({ day: dayKey, meal: mealKey, uid }));
       showToast('Đã xóa món khỏi thực đơn');
     },
-    [dispatch, isWeekSynced, showToast]
+    [dispatch, showToast]
   );
 
   const handleOpenMove = useCallback((dayKey, mealKey, item, triggerElement) => {
@@ -442,7 +435,7 @@ export default function WeeklyMenu() {
 
   const handleConfirmMove = (event) => {
     event.preventDefault();
-    if (!moveTarget || !isWeekSynced) return;
+    if (!moveTarget) return;
 
     const { day: fromDay, meal: fromMeal, item } = moveTarget;
     const { day: toDay, meal: toMeal } = moveDraft;
@@ -466,7 +459,6 @@ export default function WeeklyMenu() {
   };
 
   const handleConfirmClearWeek = () => {
-    if (!isWeekSynced) return;
     dispatch(clearMenu());
     setConfirmClearOpen(false);
     showToast('Đã xóa toàn bộ thực đơn tuần');
@@ -562,7 +554,7 @@ export default function WeeklyMenu() {
             <button
               type="button"
               className="weekly-menu__text-action"
-              disabled={totalDishes === 0 || !isWeekSynced}
+              disabled={totalDishes === 0}
               onClick={(event) => {
                 lastTriggerRef.current = event.currentTarget;
                 setConfirmClearOpen(true);
