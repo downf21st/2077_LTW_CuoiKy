@@ -655,7 +655,7 @@ function RecipeFormEditor({ initialRecipe, onSubmit, isSubmitting = false }) {
             disabled={isSubmitting || saving}
           >
             {isSubmitting || saving
-              ? "Đang lưu..."
+              ? "Đang đăng món..."
               : id
                 ? "Lưu thay đổi"
                 : "Đăng món"}
